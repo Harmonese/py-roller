@@ -19,15 +19,29 @@ jobs:
       - name: Build and check distributions
         run: |
           python -m pip install build twine
-          python -m build
+          python -m build --sdist
+          mkdir -p "$RUNNER_TEMP/sdist-source"
+          tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/sdist-source"
+          python -m build --wheel "$RUNNER_TEMP"/sdist-source/py_roller-* --outdir "$GITHUB_WORKSPACE/dist"
           python scripts/check_release.py dist
           python -m twine check dist/*
+      - name: Validate release version
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: python scripts/check_release.py dist --tag "$RELEASE_TAG"
       - name: Install wheel and test outside the checkout
         run: |
           python -m pip install --no-deps dist/*.whl
           python -m pip install numpy cmudict pytest jsonschema opencc-python-reimplemented pypinyin regex
+          python scripts/check_docs.py
+          for source in "$RUNNER_TEMP"/sdist-source/py_roller-*; do
+            python "$source/scripts/check_docs.py" --root "$source"
+          done
           cp -R tests "$RUNNER_TEMP/tests"
           cp -R docs "$RUNNER_TEMP/docs"
+          cp -R scripts "$RUNNER_TEMP/scripts"
+          cp pyproject.toml "$RUNNER_TEMP/pyproject.toml"
           cd "$RUNNER_TEMP"
           python -m pyroller --version
           python -m pyroller align --help
@@ -45,8 +59,10 @@ jobs:
       name: pypi
       url: https://pypi.org/project/py-roller/
     permissions:
+      contents: read
       id-token: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: release-dists
@@ -55,7 +71,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          test "$RELEASE_TAG" = v0.10.3
+          python scripts/check_release.py dist --tag "$RELEASE_TAG"
           mkdir publish
           cp dist/*.tar.gz publish/
       - uses: pypa/gh-action-pypi-publish@release/v1

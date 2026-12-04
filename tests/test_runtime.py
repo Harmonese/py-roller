@@ -29,6 +29,7 @@ def test_cache_identity_includes_audio_model_and_options(tmp_path):
 
 @pytest.fixture
 def fake_runtime(tmp_path,monkeypatch):
+    monkeypatch.setattr(runtime,'check_runtime_dependencies',lambda config:None)
     audio=tmp_path/'audio.wav';audio.write_bytes(b'test audio')
     lyrics=tmp_path/'lyrics.txt';lyrics.write_text('a')
     logp=np.log(np.array([[.99,.01]]*300,dtype=np.float32))
@@ -103,6 +104,9 @@ def test_public_result_separate_from_internal_diagnostics(fake_runtime,tmp_path)
 def test_cli_defaults_and_no_experiment_flags(monkeypatch,tmp_path):
     from pyroller import cli
     seen=[]
+    monkeypatch.chdir(tmp_path)
+    (tmp_path/'song.wav').write_bytes(b'audio')
+    (tmp_path/'lyrics.txt').write_text('a')
     monkeypatch.setattr(cli,'align',lambda audio,lyrics,output,config,progress,**kwargs:seen.append(config))
     args=['align','song.wav','lyrics.txt','-o',str(tmp_path/'output')]
     assert cli.main(args)==0

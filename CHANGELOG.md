@@ -6,6 +6,27 @@ The format loosely follows Keep a Changelog and this project uses Semantic Versi
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-04
+
+### Added
+
+- Experimental `alignment_backend=llm` through CLI, environment, Python and Protocol v2, alongside the unchanged default Whisper backend. Both ordered input instances and unordered repeat discovery are supported with distinct prompts and structural validation.
+- Compact character/phoneme CTC evidence with source-frame IDs, recovery-first line correspondence and optional word anchors. Bounded CTC refinement retains coarse timing on weak support, unencodable text, invalid paths or budget failures; context-only guesses remain separate from LRC output.
+- OpenAI-compatible JSON completion transport, validated content-addressed response cache, offline replay, credential-file/environment configuration, token/timing diagnostics and backend-aware doctor/model preparation. No new runtime dependency.
+- Task-oriented CLI help, `--mode`/`--backend` aliases, automatic per-job output directories, persistent human CLI preferences with source reporting, and reversible offline/preview flags. Credentials remain in environment variables or external key files.
+- Terminal-aware stage progress, cache reuse and waiting feedback, quiet/verbose/debug output, human review reports and redacted task logs; the LRC path remains the only successful human-alignment stdout output.
+
+### Changed
+
+- Reorganize Chinese user documentation around installation, task choices, result review and troubleshooting; add a Python API guide, 0.11 migration notes and documentation checks. Clarify source-build requirements, configuration boundaries, repeated-instance counts and coarse-timing review.
+- Separate LLM prompts, response normalization and orchestration into `pyroller.llm`; share untimed lyric parsing independently of Whisper search. Research experiments reuse the same prompt/contract, while frozen v1 verification only checks saved artifacts.
+- Expose optional correspondence provenance in Protocol v2, document artifact ownership and retain historical evidence paths. Add source-independent package-content checks for the new modules.
+- Prepare only models required by the selected backend, language and audio mode; original-mix preparation no longer downloads Demucs by default. Add lyrics-aware/offline doctor checks and actionable setup guidance. Saved CLI preferences do not affect Python API or Protocol workers.
+
+### Fixed
+
+- Preserve explicitly selected Mandarin/multilingual CTC models in filtered inventories and expose their actual checkpoint identity. Keep existing protocol error categories while providing typed, actionable CLI failures for dependencies, checkpoints and remote API errors.
+
 ## [0.10.3] - 2026-10-20
 
 ### Added

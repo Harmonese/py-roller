@@ -12,11 +12,12 @@ from .codec import Vocabulary, FrameGeometry, Projection
 
 class CTCStream:
     """4-second cores with 2-second context on a continuous feature grid."""
-    def __init__(self, samples, audio_hash, model, config, lyrics=None):
+    def __init__(self, samples, audio_hash, model, config, lyrics=None, *, cache_only=False):
         import torch
         import transformers
         self.torch = torch
         self.config = config
+        self.cache_only = cache_only
         self.path = Path(model)
         self.samples = samples
         self.device = config.ctc_device
@@ -55,7 +56,7 @@ class CTCStream:
             cpu_threads=config.cpu_threads)
         if self.encoder is not None:self.metadata['phoneme_encoding']=self.encoder.metadata
         self.projection=None
-        if lyrics is not None and config.language in ('zh','zh-en') and self.encoder is None:
+        if lyrics is not None and config.language in ('zh','zh-en') and self.encoder is None and config.alignment_backend=='whisper':
             self.projection=Projection(self.vocabulary,lyrics)
             self.metadata.update(projection=self.projection.metadata)
             self.full_vocabulary=self.vocabulary
@@ -75,6 +76,11 @@ class CTCStream:
 
     def __iter__(self):
         torch = self.torch
+        if self.cache_only:
+            for start in range(0, self.total_frames, self.hop):
+                end = min(start+self.hop, self.total_frames)
+                if not (self.cache/f'{start:09d}-{end:09d}.npy').is_file():
+                    raise FileNotFoundError('LLM credentials unavailable and CTC cache is incomplete; configure an API key before computing new evidence')
         for start in range(0, self.total_frames, self.hop):
             end = min(start+self.hop, self.total_frames)
             left, right = max(0, start-self.context), min(self.total_frames, end+self.context)
@@ -85,6 +91,8 @@ class CTCStream:
                 logp = np.load(file, allow_pickle=False)
                 self.cache_hits += 1
             else:
+                if self.cache_only:
+                    raise FileNotFoundError('CTC cache disappeared; credential-free replay cannot run inference')
                 self.prepare()
                 tick = time.perf_counter()
                 inputs = self.extractor(self.samples[left*self.stride:sample_end],

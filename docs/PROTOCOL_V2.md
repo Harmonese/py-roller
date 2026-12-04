@@ -1,22 +1,16 @@
-# Protocol v2：Rolling Pebble 接入
+# Protocol v2：应用接入
 
-适用 py-roller 0.10.x（当前 0.10.3）。版本号是 `protocol_version: 2`，与 Python 包版本、缓存目录和内部诊断 schema 无关。旧 protocol v1 不兼容；此文档不表示相邻 Rolling Pebble 代码已迁移。
+通过独立进程调用 PyRoller，适合 Rolling Pebble 或其他管理任务生命周期的应用。输入是一个请求文件，stdout 是 JSONL 事件；成功后读取 `alignment.json` 或 LRC。
 
-请求支持 `options.language: "auto" | "en" | "zh" | "zh-en" | "mul"`，默认 auto 根据歌词文字选择。最终结果与 snapshot 的可选 `language` 表示实际配置，`timing_backend` 表示定时后端（多语言音素为 `wav2vec2_phoneme_ctc`）。`run.json` 另记请求语言、实际语言和文字处理版本。zh 为普通话，不能按汉字自动推断粤语等方言；zh-en 的真实歌声质量尚待验收。mul 是独立的通用音素后端，覆盖语言不代表歌声质量均已经验收。原文及输入行身份继续保留，不将简繁规范化或音素文本用于显示。
-
-新增可选 `options.alignment_mode: "unordered" | "ordered"`，显式值覆盖 `PYROLLER_ALIGNMENT_MODE`，未设置时默认 ordered。ordered 要求输入完整并保留所有重复次数。
-
-ordered 的结果与每次 snapshot 增加 `alignment_mode: "ordered"` 及 `unaligned_lines`。`lines` 继续只包含具有数值时间的已定位行；`unaligned_lines` 包含 `occurrence_id`、`line_id`、`input_line_index`、`text`、`reason`，没有虚构时间。两者通过从零开始的原文件物理行号 `input_line_index` 合并还原输入；空行和 `[Chorus]` 等标题不产生条目。重复文本共享 `line_id`，但 ordered 的 `occurrence_id` 由输入行号生成，在同任务预览间保持稳定。每次快照需同时替换这两个数组。LRC 仅写入 `lines`。
-
-未定位原因包括 `pending_audio`（预览尚无后续证据）、`region_budget_or_empty`、`insufficient_evidence` 和 `overlapping_assignment`。完成表示算法已结束，不表示所有输入行均已定位。unordered 模式保持既有结果形状。
+协议版本为 `2`，与 Python 包版本和缓存目录版本无关。0.9 的 Protocol v1 不兼容。本文不表示相邻应用已完成迁移。
 
 ## 启动与请求
 
 ```bash
-/path/to/venv/bin/python -m pyroller run --request /path/to/request.json
+python -m pyroller run --request request.json
 ```
 
-请求结构见 [JSON Schema](protocol-v2/request.schema.json) 和 [完整示例](protocol-v2/request.example.json)。
+最小任务示例，假设本地已准备模型：
 
 ```json
 {
@@ -25,77 +19,138 @@ ordered 的结果与每次 snapshot 增加 `alignment_mode: "ordered"` 及 `unal
   "audio": "song.flac",
   "lyrics": "lyrics.txt",
   "output": "runs/job-001",
-  "options": {"audio_mode": "mix", "offline": true, "previews": true}
+  "options": {
+    "alignment_backend": "whisper",
+    "alignment_mode": "ordered",
+    "language": "en",
+    "audio_mode": "mix",
+    "offline": true,
+    "previews": true
+  }
 }
 ```
 
-路径相对于请求文件所在目录解析；展开 `~`，输出事件中的路径为绝对路径。`request_id` 由调用者提供，只用于关联，不能当路径使用。音频及歌词是本机文件，不接受 URL。歌词文件为无时间戳 UTF-8 文本。输出目录必须不存在。
+[请求 Schema](protocol-v2/request.schema.json)是字段参考，[请求文件示例](protocol-v2/request.example.json)可另存修改。音频和歌词是本机文件，不接受 URL；歌词为无时间戳 UTF-8 文本。所有路径相对于请求文件所在目录解析，展开 `~`；输出目录必须不存在，事件中的产物路径为绝对路径。
 
-未知字段、重复 JSON key、未知选项、非有限 JSON 数字、错误类型或协议版本均拒绝。不要将 `false` 写成字符串。`options` 只包含 CLI 文档列出的运行选项（`previews` 为正向布尔值）。缓存目录和模型目录可以显式配置，算法开关不属于协议。
+`request_id` 是调用方提供的非空标识，最多 128 字符，不含控制字符；只用于关联，不作为路径使用。未知字段、重复 JSON key、非有限数字、错误类型和错误协议版本均拒绝。
+
+## 配置边界
+
+`options` 使用 `EngineConfig` 字段名，例如 `alignment_mode`、`alignment_backend`、`llm_api_key_file`；人工 CLI 的 `--mode`、`--backend` 不是 JSON 键。完整配置含义见 [CLI 参考](CLI.md)，其中的终端展示选项不属于请求。
+
+请求中显式选项优先。省略时，backend、mode、LLM URL、模型和密钥文件路径仍可能从引擎支持的环境变量取默认值。worker 不加载人工 CLI 配置文件或 CLI 专用 `PYROLLER_CACHE_DIR`。需要可重复任务时，在 `options` 中明确填写相关字段；密钥使用环境或外部文件提供。
+
+`run` 只接受 `--request`，不接受人工 CLI 配置和运行覆盖参数。`align --json-events` 也输出纯 JSONL，但采用人工 CLI 的参数/环境/配置合并规则。两者都不生成 `report.txt` 或 `runtime.log`。
+
+### 模式与语言
+
+- `ordered` 为默认，歌词按实际顺序包含所有重复；每次有效输入行是一条实例。
+- `unordered` 将文本当歌词集合，由引擎发现顺序与重复；输入不能决定实际重复次数。
+- `language` 可选 `auto`、`en`、`zh`、`zh-en`、`mul`；auto 依据歌词文字。语言边界见[使用指南](GUIDE.md#语言配置)。
+
+输出中的 `language` 为实际配置，不再是 auto；`timing_backend` 标识定时证据类型。简繁规范化或发音编码不替代用于显示的原文。
+
+### LLM 请求
+
+设置 `alignment_backend: "llm"`，并提供 `llm_base_url`、`llm_model`，以及 `llm_api_key_env` 或 `llm_api_key_file`。请求中不接受密钥值；密钥文件的相对路径也以请求文件为基准。
+
+LLM 使用同一 Protocol v2，当前只有一次最终快照，不运行 Whisper、不自动回退。离线只可重放完整请求匹配的有效响应。服务能力、数据流与预算见 [LLM 后端](LLM_BACKEND.md)。
 
 ## 输出通道与公共信封
 
-stdout 每行一个 JSON 对象，UTF-8，无前缀；stderr 单独收集日志。不要把两个流合并再解析。每条事件包含：
+stdout 每行一个 UTF-8 JSON 对象，无前缀。stderr 单独收集日志；不要合并后解析。每条事件包含：
 
 ```json
-{"protocol_version":2,"engine":"py-roller","engine_version":"0.10.3","request_id":"job-001","sequence":1,"type":"started"}
+{"protocol_version":2,"engine":"py-roller","engine_version":"0.11.0","request_id":"job-001","sequence":1,"type":"started"}
 ```
 
-`sequence` 从 1 开始严格递增。客户端检查版本、任务 ID，忽略已经处理过的 sequence。允许未来增加输出字段；不要依赖 JSON key 顺序或 stderr 文本。
+`engine_version` 为实际包版本，示例值不是协议固定值。`sequence` 在一次调用内从 1 开始严格递增。客户端检查版本、任务标识和序号，允许新增字段，不依赖 JSON key 顺序或 stderr 文本。
 
-| type | 额外字段 | 客户端含义 |
+| type | 主要字段 | 客户端处理 |
 |---|---|---|
-| `started` | 无 | 任务开始，尚未证明输入有效 |
-| `progress` | `stage`；可选 `duration`、`audio_available_until`、`cached` | 阶段信息；不是全任务百分比 |
-| `snapshot` | `revision`、`final`、`audio_available_until`、`lines` | 替换当前整份歌词列表 |
-| `completed` | `revision`、`artifacts`、`summary`、`metrics` | 成功终态，文件均已写入 |
-| `failed` | `code`、`message` | 失败终态，不应用最终结果 |
-| `cancelled` | `code: cancelled`、`message` | 取消终态，缓存可复用 |
+| `started` | 公共信封 | 任务开始，尚未证明输入有效 |
+| `progress` | `stage`；可选 `duration`、`audio_available_until`、`cached` | 展示当前阶段 |
+| `snapshot` | `revision`、`final`、`audio_available_until`、`lines`；可带未定位和计数信息 | 替换完整快照 |
+| `completed` | `revision`、`artifacts`、`summary`、`metrics` | 计算和产物写入成功 |
+| `failed` | `code`、`message` | 失败，不把最后预览当最终结果 |
+| `cancelled` | `code: cancelled`、`message` | 取消，完整缓存可保留 |
 
-事件 Schema：[event.schema.json](protocol-v2/event.schema.json)。阶段目前为 separation、decode、models、ctc、whisper；未来可能增加，客户端应显示未知阶段而不是报错。
+[事件 Schema](protocol-v2/event.schema.json)定义结构。当前阶段包括 preflight、separation、decode、models、ctc、whisper、llm、alignment、save；客户端应能显示未知阶段。
 
-正常事件顺序：started → 若干 progress/snapshot → 最终 snapshot → completed。失败/取消可发生在任意未完成阶段。每次正常可捕获调用恰有一个终态，且终态后不再发送事件。
+正常顺序为 started → 若干 progress/snapshot → 最终 snapshot → completed。失败或取消可发生在未结束的阶段；正常可捕获调用恰有一个终态，之后不再发事件。
 
-`audio_available_until` 是当前阶段的音频时钟。CTC 整曲完成后才开始 Whisper，因此不能跨阶段把它当单调总进度。snapshot 时钟则对应当时可用的 Whisper 及 CTC 证据。
+`audio_available_until` 是当前阶段的音频时钟。CTC 整曲完成后才进入 Whisper，不能把不同阶段的值当单调总进度。快照中的时钟表示当时可用的证据范围。
 
 ## 快照与歌词实例
 
-`lines` 字段与 [alignment.schema.json](protocol-v2/alignment.schema.json) 中的行定义一致：
+每次收到快照，同时替换 `lines`、`unaligned_lines`（如有）、`unobserved_lines`、`inferred_occurrences` 和摘要。它是完整状态，不是增量追加。预览可以撤回、改身份或移动时间。
+
+[结果 Schema](protocol-v2/alignment.schema.json)中的单行示例：
 
 ```json
-{"occurrence_id":"occ-000001","line_id":"line-example","text":"Come on","start":12.3,"end":14.1,"status":"needs_review","finalized":true,"content_status":"text_matched_unverified","timing_status":"ctc_supported_unverified","timing_method":"local_ordered_ctc"}
+{"occurrence_id":"input-000001","line_id":"line-example","input_line_index":0,"text":"Morning light","start":12.3,"end":14.1,"status":"needs_review","finalized":true,"content_status":"text_matched_unverified","timing_status":"ctc_supported_unverified","timing_method":"local_ordered_ctc"}
 ```
 
-时间为秒。`start` 是 LRC 起点；`end` 是展示边界，不能当精确发声结束时间。`occurrence_id` 只在当前 revision 内唯一，不能跨 revision 合并。`line_id` 表示归一化文本身份，同一句重复演唱共享身份。
+- `line_id` 表示归一化歌词身份，相同文本的重复演唱共享它。
+- ordered 的 `occurrence_id` 来自输入物理行，在同任务预览间稳定；`input_line_index` 从零开始，含原文件空行和标题所占的行号。
+- unordered 的实例 ID 不能用于跨 revision 合并；两种模式都应替换快照。
+- 时间单位是秒。`start` 是 LRC 起点；`end` 是展示边界，不是精确发声结束。
 
-中间行 `status=tentative`；最终行 `status=needs_review`。`finalized=true` 或 `final=true` 只表示计算完成，**不表示人工确认或识别正确**。预览可能撤回、改变文本身份或移动时间。应用每次收到 snapshot 必须替换整份列表，不是追加。
+中间行可以为 `tentative`，最终行为 `needs_review`。`final`、`finalized` 表示计算状态，不表示识别或时间已确认。`content_status`、`timing_status`、`timing_method`、`timing_reason` 为诊断字符串，客户端应容忍新值。
 
-`content_status`、`timing_status`、`timing_method` 是诊断提示字符串，不应作为成功/失败枚举或准确率阈值。未知值应保留或显示一般“待核实”。空 `lines` 也是合法成功结果。
+LLM 的 `correspondence_source` 可表示 acoustic/mixed；它是模型自报依据，不是校准置信度。`llm_coarse` 表示保留粗时间，`anchored_ctc` 表示采用精调；都应保留待复核语义。纯 context 提议只在 `inferred_occurrences` 中展示。
+
+## 结果字段与计数
+
+`alignment.json` 包含公共信封（无 sequence/type）、`status: complete`、`duration`、`lines`，以及模式、语言等信息。[完整示例](protocol-v2/alignment.example.json)使用自编歌词与演示时间，不是实际识别结果。
+
+| 字段 | 含义 |
+|---|---|
+| `lines` | 已有时间的演唱实例；只有这些写入正式 LRC |
+| `unaligned_lines` | ordered 未定位的输入实例，包含 occurrence/line ID、物理行号、text、reason |
+| `unobserved_lines` | 从未定位到的歌词身份，按 line ID 去重；包含 text、reason |
+| `inferred_occurrences` | LLM 纯上下文提议，不进 LRC；可与未定位实例在含义上重叠 |
+| `alignment_mode` | 实际 ordered/unordered 模式 |
+| `alignment_backend` | 实际 whisper/llm 后端 |
+
+summary 全部为产出或覆盖计数，不能当准确率：
+
+| summary 字段 | 含义 |
+|---|---|
+| `lines`、`located_instances` | 已定位实例数，两者相同 |
+| `duration` | 音频时长，秒 |
+| `input_lines` | ordered 为有效输入实例数；unordered 为去重歌词身份数 |
+| `coarse_instances` | 采用 whisper_matched_words 或 llm_coarse 时间的实例数 |
+| `refined_instances` | 采用已知 CTC 细化方法的实例数，不表示人工正确 |
+| `other_timing_instances` | 其余定时方式实例数；三类定时数量之和等于已定位数 |
+| `unlocated_input_lines` | ordered 为未定位实例数；unordered 为从未定位的身份数 |
+| `unobserved_lines` | 从未定位的歌词身份数；重复三次只找到一次时不计入该项 |
+| `inferred_instances` | 纯上下文提议数，不能加到已定位数或未定位数当独立实例 |
+
+reason 是诊断，不应直接转成“声学模型没听出”。可能出现 pending_audio、insufficient_evidence、region_budget_or_empty、overlapping_assignment、llm_unlocated、llm_context_only、timing_order_conflict 等；客户端应保留未知值。unordered 的身份未发现不能推出漏唱了几次。
 
 ## 文件与成功条件
 
-`completed.artifacts` 包含 `lrc`、`alignment`、`diagnostics`、`run`、`events` 的绝对路径。稳定结果为 `alignment.json`：公共信封（无 sequence/type）、`status: complete`、`duration`、`lines`。
+`completed.artifacts` 含 lrc、alignment、diagnostics、run、events 五个绝对路径。稳定公开结果为 `alignment.json`；`result.json`、`run.json` 是内部诊断。metrics 中耗时单位为秒，cache_hits 为次数；不要把网络、模型和不同缓存条件混成一个速度结论。
 
-内部 `result.json`、`run.json` 仅用于诊断，不要求前端解析候选、字符路径或打分字段。`summary.lines` 是输出行数，不是正确率；`metrics` 提供模型推理、加载、匹配和总耗时，单位秒，cache_hits 为计数。
+客户端必须同时确认 **completed 事件和进程退出码 0**。最终快照不是提交信号，后续文件或管道写入仍可能失败。非零退出或 EOF 前没有终态都属于异常。空 lines 是合法成功，计算完成不保证歌词覆盖。
 
-客户端必须同时确认 **completed + 进程退出码 0**。最终 snapshot 不是提交信号；磁盘写入/管道错误仍可能导致失败。非零退出或 EOF 没有终态都视为异常，保留日志，不擅自应用部分结果。
-
-请求尚未通过校验时，失败事件使用引擎生成的 request_id，不能声称它属于未经验证的请求 ID；调用者仍可用进程所属 job 关联。命令行语法错误（退出 2）可能只输出 stderr。
+请求尚未通过校验时，失败事件使用引擎生成的 request_id，调用方应通过所属进程关联任务。语法错误可能只写 stderr 并退出 2。退出码完整说明见 [CLI 参考](CLI.md#应用接入与退出)。
 
 ## 取消、重试和并发
 
-SIGINT/SIGTERM 正常捕获后发 cancelled 并退出 130；神经原生调用期间可能延迟响应。Rolling Pebble 可先发信号，超时后终止整个进程组；强制杀死不能保证终态和日志落盘。Windows 终止进程组的实现由宿主负责。
+CLI 捕获 SIGINT/SIGTERM 后尝试发送 cancelled 并退出 130；神经原生调用可能延迟响应。应用可先发送信号，再按宿主平台的进程组规则处理超时。SIGKILL、断电和管道断开不能保证终态落盘。
 
-每次重试创建新输出目录、新 request_id；完整神经窗口按内容哈希复用。协议暂不支持续写同一输出目录、批处理请求、修改运行中歌词或双向控制消息。
+重试使用新输出目录和新 request_id，完整的有效证据可以复用。当前不支持续写目录、修改运行中歌词、批请求或双向控制消息。
 
-不同任务应有独立输出目录；共享缓存可以复用原子写入的模型证据。同一音源/配置首次 Demucs 分离存在排他锁，遇到 busy 应稍后重试。SIGKILL 遗留锁需人工确认工作进程已退出后清理。
+不同任务使用独立输出目录。同音源、同配置首次 Demucs 分离遇到锁时稍后重试；强制终止遗留锁需确认进程已经退出，再人工清理。
 
 ## Rolling Pebble 迁移步骤
 
-1. 将独立运行环境版本范围更新到 `py-roller>=0.10,<0.11`，安装可选 `vocals` 依赖（如需要）。
-2. 改用 `python -m pyroller doctor --json` 和 `models download`，不再调用旧 install 命令。
-3. 每个任务保存 plain lyrics 与 v2 request.json，调用 `run --request`。
-4. 分开读取 stdout JSONL 与 stderr，处理 sequence、整份快照、终态和退出码。
-5. completed 后读取 alignment/LRC，并核对任务起源的音频及歌词版本仍匹配当前编辑器状态，避免覆盖用户的新编辑。
+1. 固定实际验收过的 PyRoller 包版本，准备独立运行环境和所需可选依赖。
+2. 生成无时间歌词和 v2 request，明确模式、语言、后端与相关运行选项。
+3. 分开读取 stdout/stderr，处理序号、完整快照、未定位和纯推断项目。
+4. 确认 completed 加退出码 0 后，再导入公开结果和 LRC。
+5. 写回前核对音频和歌词版本仍属于当前编辑任务，避免覆盖用户后续编辑。
 
-这里不提供 protocol v1 适配层，也不让引擎承担 UI 文档版本合并。
+0.10 到 0.11 的变化见[迁移说明](MIGRATION_0.11.md)。应用不应依赖内部候选和字符路径，也不需要以旧协议适配层接入。

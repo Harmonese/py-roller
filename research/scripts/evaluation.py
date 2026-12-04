@@ -1,7 +1,7 @@
 """Reference parsing used only by offline research tools, never inference."""
 from pathlib import Path
 import re
-from pyroller.hybrid.matching import normalize
+from pyroller.language import normalize
 
 
 def read_lrc(path):

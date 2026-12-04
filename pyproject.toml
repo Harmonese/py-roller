@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "py-roller"
-version = "0.10.3"
-description = "Ordered and unordered lyric alignment with English, Mandarin and multilingual phoneme backends."
+version = "0.11.0"
+description = "Line-level lyric alignment with Whisper or LLM, CTC timing, and multilingual profiles."
 readme = "README.md"
 requires-python = ">=3.10,<3.13"
 license = "MIT"
@@ -22,6 +22,8 @@ keywords = [
   "music",
   "multilingual",
   "phoneme",
+  "whisper",
+  "llm",
 ]
 classifiers = [
   "Development Status :: 4 - Beta",
@@ -54,6 +56,7 @@ dependencies = [
 mul = ["phonemizer>=3.3,<4", "langid>=1.1.6,<2"]
 vocals = ["demucs>=4,<5", "torchaudio>=2.1"]
 test = [
+  "ruff>=0.14,<1",
   "pytest>=8",
   "pytest-cov>=5",
   "numpy>=1.24",
@@ -68,12 +71,13 @@ py-roller = "pyroller.cli:main"
 [project.urls]
 Homepage = "https://github.com/Harmonese/py-roller"
 Repository = "https://github.com/Harmonese/py-roller"
+Documentation = "https://github.com/Harmonese/py-roller/blob/main/docs/README.md"
 Issues = "https://github.com/Harmonese/py-roller/issues"
 Changelog = "https://github.com/Harmonese/py-roller/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 include-package-data = false
-packages = ["pyroller", "pyroller.backends", "pyroller.hybrid", "pyroller.hybrid.vendor_power"]
+packages = ["pyroller", "pyroller.backends", "pyroller.hybrid", "pyroller.hybrid.vendor_power", "pyroller.llm"]
 
 [tool.setuptools.package-data]
 "pyroller.hybrid.vendor_power" = ["LICENSE.txt"]

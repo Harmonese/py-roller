@@ -19,7 +19,7 @@
 |流水线|32|5|10|0|
 |Песня без слов|24|0|10|2|
 
-同名 LRC 仅作参考，未逐句人工确认。参考时间不参与推理。中文漏行最终受到局部窗口预算阻塞，英文/俄文有句首偏早，不能把有时间的行全部称为正确实例。详细过程见仓库 [中文实验](research/CHINESE_VALIDATION.md) 与 [mul 实验](research/MULTILINGUAL_VALIDATION.md)；研究报告只随 Git 仓库保留，不进入发行包。
+同名 LRC 仅作参考，未逐句人工确认。参考时间不参与推理。中文漏行最终受到局部窗口预算阻塞，英文/俄文有句首偏早，不能把有时间的行全部称为正确实例。详细过程见仓库 [中文实验](https://github.com/Harmonese/py-roller/blob/main/docs/research/CHINESE_VALIDATION.md) 与 [mul 实验](https://github.com/Harmonese/py-roller/blob/main/docs/research/MULTILINGUAL_VALIDATION.md)；研究报告只随 Git 仓库保留，不进入发行包。
 
 ## 发布检查
 

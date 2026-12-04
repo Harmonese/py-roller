@@ -7,6 +7,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 from ..hybrid.io import save_json, sha256
+from ..errors import InvalidInput, MissingResource, OperationFailed
 
 MODELS = {
     'whisper': ('Systran/faster-whisper-large-v3', 'edaa852ec7e145841d8ffdb056a99866b5f0a478', 'faster_whisper'),
@@ -37,6 +38,16 @@ def model_kind(kind, config):
     return 'ctc-zh' if kind=='ctc' and config.language in ('zh','zh-en') else kind
 
 
+def required_models(config):
+    """Logical roles required for this task; independent of installed files."""
+    kinds = ['ctc']
+    if config.alignment_backend == 'whisper':
+        kinds.insert(0, 'whisper')
+    if config.audio_mode == 'vocals':
+        kinds.append('demucs')
+    return tuple(kinds)
+
+
 def model_directory(kind, config):
     kind=model_kind(kind,config)
     return Path(config.cache_dir)/'models'/kind/MODELS[kind][1]
@@ -46,7 +57,8 @@ def local_model(kind, config):
     explicit = getattr(config, kind+'_model', None)
     if explicit is not None:
         path = Path(explicit).expanduser().resolve()
-        if not path.is_dir(): raise ValueError(f'Model directory does not exist: {path}')
+        if not path.is_dir(): raise InvalidInput(f'Model directory does not exist: {path}',
+            kind='model_path', hint=f'Choose a valid --{kind}-model directory, or unset the explicit path to use managed models.')
         return path
     path = model_directory(kind, config)
     if checkpoint_available(path, kind): return path
@@ -61,7 +73,8 @@ def model_lock(config):
     try:
         lock.mkdir()
     except FileExistsError as exc:
-        raise RuntimeError(f'Model management is busy: {lock}') from exc
+        raise OperationFailed(f'Model management is busy: {lock}', kind='model_lock',
+            hint='Wait for the model management process to exit. Remove this lock directory only after confirming no manager is running.') from exc
     try:
         yield
     finally:
@@ -96,7 +109,8 @@ def install_model(kind, config, source=None):
     target = model_directory(kind, config)
     with model_lock(config):
         if checkpoint_available(target, kind): return target
-        if target.exists(): raise ValueError(f'Incomplete managed model; remove it before retrying: {target}')
+        if target.exists(): raise InvalidInput(f'Incomplete managed model: {target}',
+            kind='incomplete_model', hint=f'Remove only this managed version with models remove --kind {model_kind(kind, config)} --apply, then download it again using the same cache directory.')
         target.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='.install-', dir=target.parent) as temporary:
             stage = Path(temporary)/'checkpoint'
@@ -144,10 +158,12 @@ def resolve_model(kind, config):
     local = local_model(kind, config)
     if local is not None:
         if not checkpoint_available(local, kind):
-            raise ValueError(f'Incomplete {kind} checkpoint: {local}')
+            raise InvalidInput(f'Incomplete {kind} checkpoint: {local}', kind='incomplete_model',
+                hint='Choose a complete local checkpoint, or unset the model path to use managed models.')
         return local
     if config.offline:
-        raise FileNotFoundError(f'Missing {kind} model; run models migrate or models download: {model_directory(kind, config)}')
+        raise MissingResource(f'Missing {kind} model; run models migrate or models download: {model_directory(kind, config)}',
+            kind='model_missing', hint=f'Run py-roller models download --kind {model_kind(kind, config)} --cache-dir "{config.cache_dir}" while online, or migrate an existing checkpoint.')
     return install_model(kind, config)
 
 

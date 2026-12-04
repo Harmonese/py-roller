@@ -6,9 +6,7 @@ import json
 from pathlib import Path
 import time
 
-import numpy as np
-
-from ..hybrid.io import read_json, save_array, save_json, sha256
+from ..hybrid.io import read_json, save_json
 
 from .catalog import fingerprint, evidence_directory, WHISPER_OPTIONS
 from ..language import whisper_options
@@ -40,7 +38,8 @@ class WhisperStream:
             end = min(duration, core+26)
             a, b = max(0, core-2), min(duration, end+2)
             file = self.cache/f'window-{index:03d}.json'
-            if file.exists():
+            self.last_cached = file.exists()
+            if self.last_cached:
                 window = read_json(file)
                 self.cache_hits += 1
             else:

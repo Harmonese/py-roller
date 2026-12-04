@@ -5,6 +5,7 @@ import sys
 
 from .catalog import evidence_directory, resolve_model
 from ..hybrid.io import sha256, read_json, save_json, decode_audio
+from ..errors import OperationFailed
 
 
 @contextmanager
@@ -13,14 +14,15 @@ def cache_lock(folder):
     try:
         lock.mkdir()
     except FileExistsError as exc:
-        raise RuntimeError(f'Separation cache is busy: {lock}. Retry after its worker exits.') from exc
+        raise OperationFailed(f'Separation cache is busy: {lock}. Retry after its worker exits.',
+            kind='separation_lock', hint='Wait for the separation worker to exit; delete this lock only after confirming no worker is running.') from exc
     try:
         yield
     finally:
         lock.rmdir()
 
 
-def separate(audio, config, progress):
+def separate(audio, config, progress, *, cache_only=False):
     from importlib.metadata import version, PackageNotFoundError
     try: demucs_version = version('demucs')
     except PackageNotFoundError as exc:
@@ -35,13 +37,17 @@ def separate(audio, config, progress):
     if target.exists() and completed.exists():
         if sha256(target) != read_json(completed)['audio_sha256']:
             raise ValueError(f'Corrupt separation cache: {target}')
+        progress(dict(type='progress', stage='separation', cached=True))
         return target
+    if cache_only:
+        raise FileNotFoundError('LLM credentials unavailable and separation cache is incomplete; configure an API key before separating new audio')
     with cache_lock(folder):
         if target.exists() and completed.exists():
             if sha256(target) != read_json(completed)['audio_sha256']:
                 raise ValueError(f'Corrupt separation cache: {target}')
+            progress(dict(type='progress', stage='separation', cached=True))
             return target
-        progress(dict(type='progress', stage='separation', audio=str(audio)))
+        progress(dict(type='progress', stage='separation', audio=str(audio), cached=False))
         _run_demucs(audio, folder, target, config)
         save_json(completed, dict(audio_sha256=sha256(target)))
     return target

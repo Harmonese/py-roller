@@ -42,7 +42,7 @@ def text_units(text):
     canonical_value=''.join(canonical_chars)
     units=[]
     for match in PATTERN.finditer(value):
-        raw=match.group(); canonical=canonical_value[match.start():match.end()]
+        canonical=canonical_value[match.start():match.end()]
         # Contextual t2s preserves one-to-one source character offsets. Unknown
         # conversion cardinality is reported rather than inventing positions.
         for token in ([*canonical] if is_han(canonical) else [canonical]):

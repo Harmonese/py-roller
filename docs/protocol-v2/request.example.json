@@ -5,6 +5,9 @@
   "lyrics": "lyrics.txt",
   "output": "output/job-001",
   "options": {
+    "alignment_backend": "whisper",
+    "alignment_mode": "ordered",
+    "language": "en",
     "audio_mode": "mix",
     "offline": true,
     "previews": true,

@@ -1,8 +1,10 @@
 # 迁移到 0.10.0
 
-## 当前 0.10.3 的模式与语言选择
+这是 0.9/实验版迁移到 0.10 系列的记录。当前用法见[文档索引](README.md)，0.11 的增量变化见[迁移到 0.11](MIGRATION_0.11.md)。
 
-当前源码默认 `ordered`，输入必须完整、有序并包含所有重复行。沿用旧的无序歌词集合时，请显式设置 `--alignment-mode unordered` 或请求 `options.alignment_mode: "unordered"`。环境变量 `PYROLLER_ALIGNMENT_MODE` 可设置进程默认值，显式配置优先；旧的开发名称 `inventory` 不再接受。
+## 0.10.3 的模式与语言选择
+
+0.10.3 默认 `ordered`，输入必须完整、有序并包含所有重复行。沿用旧的无序歌词集合时，请显式设置 `--alignment-mode unordered` 或请求 `options.alignment_mode: "unordered"`。环境变量 `PYROLLER_ALIGNMENT_MODE` 可设置进程默认值，显式配置优先；旧的开发名称 `inventory` 不再接受。
 
 0.10.3 保留以上默认模式，新增 `--language zh` 普通话和 `--language mul` 通用音素后端。模型管理和 Protocol 请求 `options.language` 使用同一选择。英文既有推理配置与缓存身份保留；中文/多语言模型分别下载，不重用旧版 IPA/TTS 引擎。mul 需要 `py-roller[mul]` 与本机 espeak-ng；`zh-en` 仍是中文 CTC 的有限混唱配置。zh/mul 均处于实验阶段，真实混唱尚未验收。
 

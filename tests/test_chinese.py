@@ -110,6 +110,9 @@ def test_protocol_and_cli_language(tmp_path,monkeypatch):
     file.write_text(json.dumps(dict(protocol_version=2,request_id='zh',audio='a',lyrics='b',output='c',options=dict(language='zh-en'))))
     assert load_request(file).config.language=='zh-en'
     seen=[]
+    monkeypatch.chdir(tmp_path)
+    (tmp_path/'a').write_bytes(b'audio')
+    (tmp_path/'b').write_text('中文')
     monkeypatch.setattr(cli,'align',lambda *args,**kwargs:seen.append(args[3]))
     assert cli.main(['align','a','b','-o','c','--language','zh'])==0
     assert seen[0].language=='zh'

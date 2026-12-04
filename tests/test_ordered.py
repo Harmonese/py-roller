@@ -50,6 +50,9 @@ def test_env_and_explicit_override(monkeypatch):
 def test_cli_override(monkeypatch,tmp_path):
     from pyroller import cli
     seen=[]
+    monkeypatch.chdir(tmp_path)
+    (tmp_path/'audio.wav').write_bytes(b'audio')
+    (tmp_path/'lyrics.txt').write_text('a')
     monkeypatch.setenv('PYROLLER_ALIGNMENT_MODE','ordered')
     monkeypatch.setattr(cli,'align',lambda *args,**kwargs:seen.append(args[3]))
     args=['align','audio.wav','lyrics.txt','-o',str(tmp_path/'out')]

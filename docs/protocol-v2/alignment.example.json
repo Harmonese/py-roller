@@ -1,0 +1,63 @@
+{
+  "protocol_version": 2,
+  "engine": "py-roller",
+  "engine_version": "0.11.0",
+  "request_id": "example-001",
+  "status": "complete",
+  "duration": 30.0,
+  "lines": [
+    {
+      "occurrence_id": "input-000001",
+      "line_id": "line-9cb38032e3d0",
+      "text": "Morning light",
+      "start": 10.0,
+      "end": 12.0,
+      "status": "needs_review",
+      "finalized": true,
+      "content_status": "text_matched_unverified",
+      "timing_status": "coarse_unverified",
+      "timing_method": "whisper_matched_words",
+      "input_line_index": 0
+    }
+  ],
+  "alignment_mode": "ordered",
+  "unobserved_lines": [
+    {
+      "line_id": "line-7d8121a55f31",
+      "text": "We are on our way",
+      "reason": "insufficient_evidence"
+    }
+  ],
+  "inferred_occurrences": [],
+  "summary": {
+    "lines": 1,
+    "duration": 30.0,
+    "input_lines": 3,
+    "located_instances": 1,
+    "coarse_instances": 1,
+    "refined_instances": 0,
+    "other_timing_instances": 0,
+    "unlocated_input_lines": 2,
+    "unobserved_lines": 1,
+    "inferred_instances": 0
+  },
+  "unaligned_lines": [
+    {
+      "occurrence_id": "input-000002",
+      "line_id": "line-7d8121a55f31",
+      "input_line_index": 1,
+      "text": "We are on our way",
+      "reason": "insufficient_evidence"
+    },
+    {
+      "occurrence_id": "input-000003",
+      "line_id": "line-9cb38032e3d0",
+      "input_line_index": 2,
+      "text": "Morning light",
+      "reason": "insufficient_evidence"
+    }
+  ],
+  "language": "en",
+  "timing_backend": "wav2vec2_ctc",
+  "alignment_backend": "whisper"
+}

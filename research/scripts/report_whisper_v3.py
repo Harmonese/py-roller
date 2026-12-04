@@ -6,7 +6,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from pyroller.hybrid.io import atomic_write
-from pyroller.hybrid.matching import normalize, window_words
+from pyroller.language import normalize
+from pyroller.hybrid.matching import window_words
 
 NAMES = {'E01': 'Blossom', 'E02': 'Gloria', 'E05': 'I Was a Teenage Anarchist',
          'E06': 'Within', 'E08': 'Fly for Your Life', 'E18': 'Lily'}

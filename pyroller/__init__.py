@@ -1,2 +1,2 @@
-"""Whisper discovery and local CTC lyric timing."""
-__version__ = "0.10.3"
+"""Whisper or LLM lyric correspondence with local CTC timing."""
+__version__ = "0.11.0"

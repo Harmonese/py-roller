@@ -2,45 +2,269 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "py-roller protocol v2 alignment",
   "type": "object",
-  "required": ["protocol_version", "engine", "engine_version", "request_id", "status", "duration", "lines"],
+  "required": [
+    "protocol_version",
+    "engine",
+    "engine_version",
+    "request_id",
+    "status",
+    "duration",
+    "lines"
+  ],
   "properties": {
-    "protocol_version": {"const": 2},
-    "engine": {"const": "py-roller"},
-    "engine_version": {"type": "string"},
-    "request_id": {"type": "string"},
-    "status": {"const": "complete"},
-    "duration": {"type": "number", "exclusiveMinimum": 0},
-    "language": {"enum": ["en", "zh", "zh-en", "mul"]},
-    "timing_backend": {"type": "string"},
-    "alignment_mode": {"enum": ["unordered", "ordered"]},
-    "unaligned_lines": {"type": "array", "items": {"$ref": "#/$defs/unaligned"}},
-    "lines": {"type": "array", "items": {"$ref": "#/$defs/line"}}
+    "protocol_version": {
+      "const": 2
+    },
+    "engine": {
+      "const": "py-roller"
+    },
+    "engine_version": {
+      "type": "string"
+    },
+    "request_id": {
+      "type": "string"
+    },
+    "status": {
+      "const": "complete"
+    },
+    "duration": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "language": {
+      "enum": [
+        "en",
+        "zh",
+        "zh-en",
+        "mul"
+      ]
+    },
+    "timing_backend": {
+      "type": "string"
+    },
+    "alignment_backend": {
+      "enum": [
+        "whisper",
+        "llm"
+      ]
+    },
+    "alignment_mode": {
+      "enum": [
+        "unordered",
+        "ordered"
+      ]
+    },
+    "unaligned_lines": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/unaligned"
+      }
+    },
+    "lines": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/line"
+      }
+    },
+    "summary": {
+      "$ref": "#/$defs/summary"
+    },
+    "unobserved_lines": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/unobserved"
+      }
+    },
+    "inferred_occurrences": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/inferred"
+      }
+    }
   },
   "$defs": {
     "unaligned": {
       "type": "object",
-      "required": ["occurrence_id", "line_id", "input_line_index", "text", "reason"],
+      "required": [
+        "occurrence_id",
+        "line_id",
+        "input_line_index",
+        "text",
+        "reason"
+      ],
       "properties": {
-        "occurrence_id": {"type": "string"}, "line_id": {"type": "string"},
-        "input_line_index": {"type": "integer", "minimum": 0},
-        "text": {"type": "string"}, "reason": {"type": "string"}
+        "occurrence_id": {
+          "type": "string"
+        },
+        "line_id": {
+          "type": "string"
+        },
+        "input_line_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
       }
     },
     "line": {
       "type": "object",
-      "required": ["occurrence_id", "line_id", "text", "start", "end", "status", "finalized"],
+      "required": [
+        "occurrence_id",
+        "line_id",
+        "text",
+        "start",
+        "end",
+        "status",
+        "finalized"
+      ],
       "properties": {
-        "occurrence_id": {"type": "string"},
-        "line_id": {"type": "string"},
-        "input_line_index": {"type": "integer", "minimum": 0},
-        "text": {"type": "string", "minLength": 1},
-        "start": {"type": "number", "minimum": 0},
-        "end": {"type": "number", "minimum": 0},
-        "status": {"enum": ["tentative", "needs_review"]},
-        "finalized": {"type": "boolean"},
-        "content_status": {"type": "string"},
-        "timing_status": {"type": "string"},
-        "timing_method": {"type": "string"}
+        "occurrence_id": {
+          "type": "string"
+        },
+        "line_id": {
+          "type": "string"
+        },
+        "input_line_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "start": {
+          "type": "number",
+          "minimum": 0
+        },
+        "end": {
+          "type": "number",
+          "minimum": 0
+        },
+        "status": {
+          "enum": [
+            "tentative",
+            "needs_review"
+          ]
+        },
+        "finalized": {
+          "type": "boolean"
+        },
+        "content_status": {
+          "type": "string"
+        },
+        "timing_status": {
+          "type": "string"
+        },
+        "timing_method": {
+          "type": "string"
+        },
+        "correspondence_source": {
+          "enum": [
+            "acoustic",
+            "mixed",
+            "context"
+          ]
+        },
+        "timing_reason": {
+          "type": "string"
+        }
+      }
+    },
+    "unobserved": {
+      "type": "object",
+      "required": [
+        "line_id",
+        "text",
+        "reason"
+      ],
+      "properties": {
+        "line_id": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "Input text identity with no located instance; unordered repeat counts are unknown."
+    },
+    "inferred": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/line"
+        },
+        {
+          "required": [
+            "correspondence_source"
+          ],
+          "properties": {
+            "correspondence_source": {
+              "const": "context"
+            }
+          }
+        }
+      ],
+      "description": "Context-only proposal, separate from located lines and LRC."
+    },
+    "summary": {
+      "type": "object",
+      "required": [
+        "lines",
+        "duration"
+      ],
+      "properties": {
+        "lines": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_lines": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Ordered input instances, or unordered distinct lyric identities."
+        },
+        "located_instances": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "coarse_instances": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "refined_instances": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "other_timing_instances": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unlocated_input_lines": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Ordered unresolved input instances, or unordered unobserved identities. Not an accuracy estimate."
+        },
+        "unobserved_lines": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Distinct input lyric identities without any located instance; not missing performance repeats."
+        },
+        "inferred_instances": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Context-only proposals. May also refer to unresolved input; do not add to missing counts."
+        },
+        "duration": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
       }
     }
   }

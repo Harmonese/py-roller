@@ -3,7 +3,7 @@ import math
 import numpy as np
 
 from ._alignment import forced_path
-from .matching import normalize
+from ..language import normalize
 from ..language import independent_support
 from ..backends.codec import encode_units
 

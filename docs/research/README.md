@@ -1,8 +1,16 @@
 # 研究结论归档
 
-这些文档描述探索过程及当时的默认配置，**不是 0.10.0 的使用说明**。当前行为以主 README、CLI、Protocol v2 和架构文档为准。
+这些文档描述探索过程及当时的默认配置，**不是当前版本的使用说明**。当前行为从[正式文档索引](../README.md)进入。
 
 优先阅读：
+
+- [恢复优先提示与粗定位主流程接入](LLM_MAINLINE_INTEGRATION.md)：模块收敛、真实响应离线回放、安装包验证及当前限制。
+
+- [恢复优先提示词重试](LLM_RECALL_RETRY_20261204.md)：五组失败请求再次直连，俄文 unordered 有效、中文多出大量错误位置，另外三组仍网关超时。
+
+- [恢复优先提示词验证](LLM_RECALL_PROMPT_VALIDATION.md)：直连、粗定位与旧原始输出分开比较；俄文 ordered 有效，另外五组受接口 524 阻塞。
+
+- [LLM 主流程首版验证](LLM_BACKEND_VALIDATION.md)：双模式接入、三首真实 API 对照；定时损失与接口失败分别记录，保留 Whisper 默认。
 
 - [mul 音素后端三首验证](MULTILINGUAL_VALIDATION.md)：英文、中文、俄文，全部 ordered 原声；通用后端与特化 en/zh 独立。
 

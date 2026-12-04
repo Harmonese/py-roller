@@ -3,9 +3,20 @@ recursive-include pyroller *.py *.cpp *.txt
 recursive-include tests *.py
 include docs/ARCHITECTURE.md docs/CLI.md docs/PROTOCOL_V2.md docs/MIGRATION_0.10.md docs/RELEASE.md docs/RELEASE_VALIDATION_0.10.md
 include docs/MAINTENANCE_AUDIT.md
+include docs/LLM_BACKEND.md
 include docs/RELEASE_VALIDATION_0.10.3.md
+include docs/RELEASE_VALIDATION_0.11.md
 recursive-include docs/protocol-v2 *.json
 include scripts/check_release.py
+include docs/README.md
+include docs/GETTING_STARTED.md
+include docs/GUIDE.md
+include docs/RESULTS.md
+include docs/TROUBLESHOOTING.md
+include docs/PYTHON_API.md
+include docs/MIGRATION_0.11.md
+include docs/WRITING.md
+include scripts/check_docs.py
 prune docs/research
 prune docs/archive
 prune research
